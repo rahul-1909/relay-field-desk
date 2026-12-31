@@ -1,20 +1,30 @@
 import type {Site,Card} from './catalog.ts'
 import {db} from './database.ts'
 import {call,embed,encoder,generator} from './ollama.ts'
-import {rank} from './search.ts'
+import {coverage} from './lexical.ts'
+
+type Note = Card & {similarity:number}
+
+// Meaning leads and shared words adjust. Similarities within a depot differ by about 0.1,
+// so a larger weight would let shared words overrule the embedding.
+const lexicalWeight = 0.1
+
+export function order(notes:Note[],query:string) {
+  const shared=coverage(notes,query)
+  return notes.map(({similarity,...card},i)=>(
+    {card:card as Card,similarity,lexical:shared[i],score:similarity+lexicalWeight*shared[i]}
+  )).sort((a,b)=>b.score-a.score)
+}
 
 export async function retrieve(site:Site,query:string) {
   const [vector]=await embed(['search_query: '+query])
+  // Wide enough for every note in a depot today, so word rarity is measured across the depot.
   const {rows}=await db.query(`
     SELECT site,id,title,body,1-(embedding <=> $2::vector) AS similarity
-    FROM notes WHERE site=$1 ORDER BY embedding <=> $2::vector,id LIMIT 12
+    FROM notes WHERE site=$1 ORDER BY embedding <=> $2::vector,id LIMIT 50
   `,[site,JSON.stringify(vector)])
   if(!rows.length) throw Error('No notes indexed')
-  return rows.map(({similarity,...fields})=>{
-    const card=fields as Card
-    const lexical=rank([card],query)[0].score
-    return {card,similarity,lexical,score:similarity+lexical}
-  }).sort((a,b)=>b.score-a.score).slice(0,5)
+  return order(rows,query).slice(0,5)
 }
 
 export async function ask(site:Site,query:string) {
