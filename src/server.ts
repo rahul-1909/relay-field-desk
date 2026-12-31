@@ -2,14 +2,15 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 import { catalog, provider } from './catalog.ts'
-import { db, inspectionCount, latestInspection, history, reserve, InvalidCursor } from './database.ts'
+import { db, boardInspections, history, reserve, InvalidCursor } from './database.ts'
 import { ask } from './rag.ts'
 import { installed,models } from './ollama.ts'
 import { rank, answer } from './search.ts'
 import { searchCache } from './cache.ts'
+import { limiter } from './limit.ts'
 
-export function createDesk() {
-  const assets = provider()
+export function createDesk(assets = provider()) {
+  const assetSlots = limiter(8) // The provider rejects a ninth call, so all boards share these.
   const recent = searchCache()
   const server = createServer(async (req,res) => {
     function json(value:unknown, status=200) {
@@ -51,14 +52,19 @@ export function createDesk() {
         return booking ? json(booking) : json({error:'Out of stock'},409)
       }
       if (pathname === '/api/board') {
-        const items = []
-        for (const card of cards) {
-          const item = await assets.fetch(card)
-          const inspections = await inspectionCount(site,card.id)
-          const latest = await latestInspection(site,card.id)
-          items.push({...item, inspections, latest})
+        // Stops this board's queued provider calls once it has failed or the browser has gone.
+        const stop = new AbortController()
+        res.on('close', () => stop.abort())
+        try {
+          const [summaries, ...items] = await Promise.all([
+            boardInspections(site, cards.map(c => c.id)),
+            ...cards.map(card => assetSlots(() => assets.fetch(card), stop.signal))
+          ])
+          return json({items: items.map(item => ({...item, ...summaries.get(item.id)}))})
+        } catch(error) {
+          stop.abort()
+          throw error
         }
-        return json({items})
       }
       if (pathname === '/api/search' || pathname === '/api/ask') {
         const q = searchParams.get('q')?.trim() ?? ''

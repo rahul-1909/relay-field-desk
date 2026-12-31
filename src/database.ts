@@ -3,11 +3,16 @@ import type { Site } from './catalog.ts'
 
 export const db = new pg.Pool({max:6, idleTimeoutMillis:1000, allowExitOnIdle:true})
 
-export async function inspectionCount(site:Site, card:string) {
-  const result = await db.query(
-    'SELECT count(*)::int AS total FROM events WHERE period=12 AND site=$1 AND card_id=$2',
-    [site,card])
-  return result.rows[0].total
+// Batch 12 inspection count and newest event ID for each card, read in one statement
+// so that both come from the same snapshot.
+export async function boardInspections(site:Site, cards:string[]) {
+  const {rows} = await db.query(`
+    SELECT id,
+      (SELECT count(*)::int FROM events WHERE period=12 AND site=$1 AND card_id=id) AS inspections,
+      (SELECT event_id FROM events WHERE period=12 AND site=$1 AND card_id=id
+        ORDER BY recorded_at DESC, event_id DESC LIMIT 1) AS latest
+    FROM unnest($2::text[]) AS id`, [site,cards])
+  return new Map(rows.map(({id,...summary})=>[id,summary]))
 }
 
 const pageSize = 20
@@ -63,11 +68,4 @@ export async function reserve(site:Site, card:string, key:string) {
   } finally {
     client.release(broken) // A connection that could not roll back is closed, not reused.
   }
-}
-
-export async function latestInspection(site:Site, card:string) {
-  const result = await db.query(
-    'SELECT event_id FROM events WHERE period=12 AND site=$1 AND card_id=$2 ORDER BY recorded_at DESC, event_id DESC LIMIT 1',
-    [site,card])
-  return result.rows[0]?.event_id ?? null
 }

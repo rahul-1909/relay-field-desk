@@ -38,5 +38,8 @@ SELECT EXISTS (SELECT FROM seed_version WHERE version=1) AS ready \gset
 \endif
 \ir history.sql
 \ir bookings.sql
+\ir board.sql
 COMMIT;
+-- Index-only scans need the visibility map, which only VACUUM writes. Quick once it is up to date.
+VACUUM (ANALYZE) events_12;
 SELECT pg_size_pretty(pg_database_size(current_database())) AS database_size;
