@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay · Field desk</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header><nav><strong><b>◩</b> Relay</strong><span>Field desk</span>
+<label>Depot <select id="site"><option value="pier">Pier</option><option value="ridge">Ridge</option></select></label></nav></header>
+<main>
+<small>01 &nbsp; / &nbsp; EQUIPMENT LIBRARY</small>
+<h1>Find a field note.</h1>
+<input type="search" aria-label="Search field notes" id="query" placeholder="Try “camera battery” or “radio channel”" maxlength="160">
+<button id="ask" hidden>Ask locally</button>
+<div id="status" role="status"></div>
+<aside hidden><small>QUICK ANSWER</small><p></p></aside>
+<section aria-label="Field notes"></section>
+</main>
+</body>
+</html>

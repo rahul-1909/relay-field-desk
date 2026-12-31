@@ -1,0 +1,23 @@
+{
+  "name": "relay-field-desk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node --watch src/main.ts",
+    "start": "node src/main.ts",
+    "test": "node --test test/*.test.ts",
+    "bench": "node tools/bench.ts",
+    "probe": "node tools/probe.ts",
+    "rag:setup": "node tools/setup.ts",
+    "rag:eval": "node tools/eval.ts --rag",
+    "rag:test": "node --test tools/rag.test.ts",
+    "eval": "node tools/eval.ts"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}

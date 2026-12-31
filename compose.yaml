@@ -1,0 +1,70 @@
+x-postgres: &postgres pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+x-client: &client
+  PGHOST: db
+  PGUSER: relay
+  PGDATABASE: relay
+  PGPASSWORD: relay-local-only
+
+services:
+  db:
+    image: *postgres
+    environment:
+      POSTGRES_DB: relay
+      POSTGRES_USER: relay
+      POSTGRES_PASSWORD: relay-local-only
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_wal_size=1GB", "-c", "max_parallel_workers_per_gather=0", "-c", "jit=off"]
+    shm_size: 256mb
+    volumes:
+      - records:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "relay", "-d", "relay"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  seed:
+    image: *postgres
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: *client
+    volumes:
+      - ./db:/seed:ro
+    command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/seed/seed.sql"]
+  app:
+    build: .
+    environment: *client
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:3180:3000"
+    volumes:
+      - ./src:/app/src:ro
+      - ./test:/app/test:ro
+      - ./web:/app/web:ro
+      - ./tools:/app/tools:ro
+      - ./data:/app/data:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  ollama:
+    profiles: ["rag"]
+    build:
+      context: .
+      dockerfile: Dockerfile.ollama
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "2"
+    volumes:
+      - models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 4s
+      timeout: 5s
+      retries: 30
+volumes:
+  records:
+  models:
