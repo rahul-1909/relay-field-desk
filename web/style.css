@@ -20,4 +20,5 @@ aside p{font-size:20px;color:#173c36}
 h2{font-size:19px;letter-spacing:-.03em;margin:10px 0 0}
 p{margin:7px 0 0;color:#50625f}
 @media(max-width:520px){nav span{display:none}}
-#ask{margin-top:12px;background:#123f36;color:white;font:inherit;padding:10px 18px;border:0;border-radius:9px;cursor:pointer}#ask:disabled{opacity:.65}aside p{overflow-wrap:anywhere}
+#ask,#retry{margin-top:12px;background:#123f36;color:white;font:inherit;padding:10px 18px;border:0;border-radius:9px;cursor:pointer}#ask[aria-disabled=true]{opacity:.65}aside p{overflow-wrap:anywhere}
+#retry{margin:0 0 14px}

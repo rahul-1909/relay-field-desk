@@ -100,3 +100,4 @@ See pages 1 and 5 of Assignment.pdf for the Git workflow and required files. Kee
 Each task is one commit. All tests run with docker compose exec app npm test, or one file at a time with docker compose exec app node --test test/NAME.test.ts.
 
 - **B, test/cache.test.ts.** Search results are cached per depot and normalised query in src/cache.ts, with the 64 most recently used entries kept per server. Notes are bundled with the code, so a restart is the only invalidation needed today. If notes become editable, or ranking starts to depend on live data, clear the affected depot when its notes change.
+- **C, test/latest.test.ts.** Each new query, depot change or retry aborts the previous request, and only the newest one may update the page. The tests run the real page in jsdom (a development dependency, so rebuild the image after pulling) against an API whose replies are released by hand, in any order.
