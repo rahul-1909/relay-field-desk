@@ -37,18 +37,32 @@ export async function history(site:Site, before:string|null) {
 }
 
 export async function reserve(site:Site, card:string, key:string) {
-  const args = [site,card,key]
-  const previous = await db.query(
-    'SELECT id FROM bookings WHERE site=$1 AND card_id=$2 AND request_key=$3',args)
-  if (previous.rowCount) return previous.rows[0]
-  const current = await db.query(
-    'SELECT available FROM stock WHERE site=$1 AND card_id=$2',[site,card])
-  if (current.rows[0].available <= 0) return null
-  await db.query('UPDATE stock SET available=$3 WHERE site=$1 AND card_id=$2',
-    [site,card,current.rows[0].available-1])
-  const saved = await db.query(
-    'INSERT INTO bookings(site,card_id,request_key) VALUES ($1,$2,$3) RETURNING id',args)
-  return saved.rows[0]
+  const client = await db.connect()
+  let broken:Error|undefined
+  try {
+    await client.query('BEGIN')
+    // Locking the stock row makes requests for one depot and card take turns, in any process.
+    // The queries below then see whatever the previous holder committed.
+    const {rows:[stock]} = await client.query(
+      'SELECT available FROM stock WHERE site=$1 AND card_id=$2 FOR UPDATE',[site,card])
+    if (!stock) throw Error('No stock row for '+site+' '+card)
+    const args = [site,card,key]
+    let {rows:[booking]} = await client.query(
+      'SELECT id FROM bookings WHERE site=$1 AND card_id=$2 AND request_key=$3',args)
+    if (!booking && stock.available > 0) {
+      await client.query(
+        'UPDATE stock SET available=available-1 WHERE site=$1 AND card_id=$2',[site,card])
+      booking = (await client.query(
+        'INSERT INTO bookings(site,card_id,request_key) VALUES ($1,$2,$3) RETURNING id',args)).rows[0]
+    }
+    await client.query('COMMIT')
+    return booking ?? null
+  } catch(error) {
+    await client.query('ROLLBACK').catch(reason=>{broken=reason})
+    throw error
+  } finally {
+    client.release(broken) // A connection that could not roll back is closed, not reused.
+  }
 }
 
 export async function latestInspection(site:Site, card:string) {
