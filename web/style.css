@@ -22,3 +22,6 @@ p{margin:7px 0 0;color:#50625f}
 @media(max-width:520px){nav span{display:none}}
 #ask,#retry{margin-top:12px;background:#123f36;color:white;font:inherit;padding:10px 18px;border:0;border-radius:9px;cursor:pointer}#ask[aria-disabled=true]{opacity:.65}aside p{overflow-wrap:anywhere}
 #retry{margin:0 0 14px}
+#source{margin-top:12px;padding:0;border:0;background:none;color:#123f36;font:inherit;text-align:left;text-decoration:underline;cursor:pointer;overflow-wrap:anywhere}
+mark{background:#ceef74;color:inherit}
+article:focus{outline:3px solid #20584d;outline-offset:2px}

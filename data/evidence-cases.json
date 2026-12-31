@@ -1,0 +1,12 @@
+[
+  ["pier","what does a solid green light mean","A02","means ready"],
+  ["ridge","can I use a spray on the camera lens","A03","Avoid sprays"],
+  ["pier","what holds the lamp to the tripod for safety","A09","safety clip"],
+  ["ridge","how many minutes to recharge a camera battery","A02","65 minutes"],
+  ["ridge","what channel should the radio be on indoors","A16","channel eight"],
+  ["pier","camera rental price",null,null],
+  ["pier","how long does the projector bulb last",null,null],
+  ["ridge","what is the range of the radio",null,null],
+  ["pier","how much does the microphone weigh",null,null],
+  ["ridge","who do I call when the printer is broken",null,null]
+]
