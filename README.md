@@ -95,3 +95,8 @@ The keyword and local model evaluations share the Pier queries. Each row is [spl
 
 ## Submission
 See pages 1 and 5 of Assignment.pdf for the Git workflow and required files. Keep the submission documents outside this public repository. Copy AI-log-template.md to a private location before filling it in.
+
+## Changes to the starter
+Each task is one commit. All tests run with docker compose exec app npm test, or one file at a time with docker compose exec app node --test test/NAME.test.ts.
+
+- **B, test/cache.test.ts.** Search results are cached per depot and normalised query in src/cache.ts, with the 64 most recently used entries kept per server. Notes are bundled with the code, so a restart is the only invalidation needed today. If notes become editable, or ranking starts to depend on live data, clear the affected depot when its notes change.

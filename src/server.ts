@@ -6,10 +6,11 @@ import { db, inspectionCount, latestInspection, history, reserve } from './datab
 import { ask } from './rag.ts'
 import { installed,models } from './ollama.ts'
 import { rank, answer } from './search.ts'
+import { searchCache } from './cache.ts'
 
 export function createDesk() {
   const assets = provider()
-  const recent = new Map<string, unknown>()
+  const recent = searchCache()
   const server = createServer(async (req,res) => {
     function json(value:unknown, status=200) {
       res.writeHead(status, {'Content-Type':'application/json','Cache-Control':'no-store'})
@@ -70,14 +71,13 @@ export function createDesk() {
           }
         }
         await wait(q.length <= 3 ? 750 : 60)
-        if (recent.has(q)) return json(recent.get(q))
-        const hits = rank(cards,q).slice(0,5)
-        const result = {hits, answer: answer(hits)}
-        recent.set(q,result)
-        return json(result)
+        return json(recent.get(site, q, () => {
+          const hits = rank(cards,q).slice(0,5)
+          return {hits, answer: answer(hits)}
+        }))
       }
       json({error:'Unknown route'},404)
     } catch { json({error:'Service unavailable'},503) }
   })
-  return {server, stats: assets.stats}
+  return {server, stats: assets.stats, cache: recent.stats}
 }
