@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 import { catalog, provider } from './catalog.ts'
-import { db, inspectionCount, latestInspection, history, reserve } from './database.ts'
+import { db, inspectionCount, latestInspection, history, reserve, InvalidCursor } from './database.ts'
 import { ask } from './rag.ts'
 import { installed,models } from './ollama.ts'
 import { rank, answer } from './search.ts'
@@ -77,7 +77,10 @@ export function createDesk() {
         }))
       }
       json({error:'Unknown route'},404)
-    } catch { json({error:'Service unavailable'},503) }
+    } catch(error) {
+      if (error instanceof InvalidCursor) return json({error:'Invalid before cursor'},400)
+      json({error:'Service unavailable'},503)
+    }
   })
   return {server, stats: assets.stats, cache: recent.stats}
 }

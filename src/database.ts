@@ -10,12 +10,30 @@ export async function inspectionCount(site:Site, card:string) {
   return result.rows[0].total
 }
 
+const pageSize = 20
+export class InvalidCursor extends Error {}
+
+// A cursor is the last row's time in microseconds and its event ID. JavaScript dates stop at
+// milliseconds, which would skip rows that PostgreSQL considers slightly older.
+function parseCursor(token:string) {
+  const [at,id] = /^-?\d{1,16}_-?\d{1,10}$/.test(token) ? token.split('_').map(Number) : []
+  if (!Number.isSafeInteger(at) || !(Math.abs(id) <= 2147483647)) throw new InvalidCursor()
+  return [at,id]
+}
+
 export async function history(site:Site, before:string|null) {
+  const cursor = before === null ? [] : parseCursor(before)
+  // One extra row shows whether another page exists.
   const {rows} = await db.query(`
-    SELECT event_id, recorded_at, card_id, detail FROM events
-    WHERE site=$1 AND ($2::timestamptz IS NULL OR recorded_at < $2)
-    ORDER BY recorded_at DESC LIMIT 20`, [site,before])
-  return {items:rows, next:rows.at(-1)?.recorded_at ?? null}
+    SELECT event_id, recorded_at, card_id, detail,
+      (extract(epoch FROM recorded_at)*1000000)::bigint AS micros
+    FROM events WHERE site=$1 ${cursor.length
+      ? "AND (recorded_at,event_id) < (timestamptz 'epoch' + $2::bigint*interval '1 microsecond', $3::int)" : ''}
+    ORDER BY recorded_at DESC, event_id DESC LIMIT ${pageSize+1}`, [site,...cursor])
+  const items = rows.slice(0,pageSize)
+  const last = items.at(-1)
+  const next = rows.length > pageSize ? last.micros+'_'+last.event_id : null
+  return {items:items.map(({micros,...item})=>item), next}
 }
 
 export async function reserve(site:Site, card:string, key:string) {

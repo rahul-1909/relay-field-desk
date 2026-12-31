@@ -36,5 +36,6 @@ SELECT EXISTS (SELECT FROM seed_version WHERE version=1) AS ready \gset
   ANALYZE events;
   INSERT INTO seed_version VALUES (1);
 \endif
+\ir history.sql
 COMMIT;
 SELECT pg_size_pretty(pg_database_size(current_database())) AS database_size;
