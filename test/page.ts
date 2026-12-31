@@ -8,12 +8,12 @@ type Call={path:string,site:string,q:string,signal?:AbortSignal,
   reply:(data:unknown,status?:number)=>Promise<void>,fail:()=>Promise<void>}
 let page=0
 
-export async function open() {
+export async function open(search='') {
   const html=await readFile(new URL('../web/index.html',import.meta.url),'utf8')
-  const {window}=new JSDOM(html,{url:'http://127.0.0.1/'})
+  const {window}=new JSDOM(html,{url:'http://127.0.0.1/'+search})
   const calls:Call[]=[]
   const settle=async()=>{for(let i=0;i<5;i++) await turn()}
-  const globals={document:window.document,fetch:(url:string,options:{signal?:AbortSignal}={})=>{
+  const globals={document:window.document,location:window.location,history:window.history,fetch:(url:string,options:{signal?:AbortSignal}={})=>{
     const {pathname,searchParams}=new URL(url,window.location.href)
     if(pathname==='/api/rag/status') return Promise.resolve(Response.json({ready:true}))
     // Aborting is only recorded. A late reply still arrives, the worst case for the page.
@@ -29,7 +29,8 @@ export async function open() {
   const $=(selector:string)=>window.document.querySelector(selector) as any
   return {calls,settle,$,document:window.document,
     type(value:string){$('#query').value=value;$('#query').dispatchEvent(new window.Event('input'))},
-    depot(value:string){$('#site').value=value;$('#site').dispatchEvent(new window.Event('change'))},
+    depot(value:string){$('#site input[value='+value+']').click()},
+    search:()=>window.location.search,
     titles:()=>[...window.document.querySelectorAll('section article h2')].map(e=>e.textContent),
     status:()=>$('#status').textContent as string}
 }

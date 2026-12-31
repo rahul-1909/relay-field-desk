@@ -1,5 +1,6 @@
 const select = selector => document.querySelector(selector)
 const site = select('#site')
+const depotChoice = () => select('#site input:checked')
 const query = select('#query')
 const status = select('#status')
 const list = select('section')
@@ -9,11 +10,19 @@ const panelText = select('aside p')
 const ask = select('#ask')
 const retry = select('#retry')
 const source = select('#source')
+const notice = select('#notice')
+const noticeText = select('#notice p')
+const clear = select('#clear')
 
 function render(card, quote) {
   const item = document.createElement('article')
   const code = document.createElement('small')
   code.textContent = card.site.toUpperCase() + ' / ' + card.id
+  if (card.shelf) {
+    const shelf = document.createElement('span')
+    shelf.textContent = 'Shelf ' + card.shelf
+    code.append(' ', shelf)
+  }
   const title = document.createElement('h2')
   title.textContent = card.title
   const body = document.createElement('p')
@@ -26,17 +35,23 @@ function render(card, quote) {
   } else body.textContent = card.body
   item.append(code,title,body)
   if (card.inspections !== undefined) {
-    const count = document.createElement('p')
-    count.textContent = card.inspections.toLocaleString() + ' inspections · latest #' + card.latest
+    const count = document.createElement('footer')
+    count.textContent = card.inspections
+      ? card.inspections.toLocaleString() + ' inspections · latest #' + card.latest : 'No inspections yet'
     item.append(count)
   }
   return item
 }
 
-function hideRetry() {
+function hideNotice() {
   // Hiding a focused button drops keyboard focus to the page, so hand it back to the search box.
-  if (document.activeElement === retry) query.focus()
-  retry.hidden = true
+  if (notice.contains(document.activeElement)) query.focus()
+  notice.hidden = retry.hidden = clear.hidden = true
+}
+function showNotice(text, button) {
+  noticeText.textContent = text
+  if (button) button.hidden = false
+  notice.hidden = false
 }
 
 // aria-disabled, unlike disabled, leaves keyboard focus on the button while the model runs.
@@ -50,11 +65,13 @@ async function refresh(local=false) {
   if (local && !q) { query.focus(); return }
   latest?.abort()
   const request = latest = new AbortController()
-  const depotId = site.value
-  const depot = site.selectedOptions[0].textContent
-  hideRetry()
+  const depotId = depotChoice().value
+  const depot = depotChoice().parentElement.textContent
+  // Reloading or sharing the page must not send a Ridge crew back to Pier.
+  history.replaceState(null, '', '?' + new URLSearchParams(q ? {site:depotId,q} : {site:depotId}))
+  hideNotice()
   setAsking(local)
-  status.textContent = local ? 'Asking the local model…' : 'Loading notes…'
+  status.textContent = local ? 'Asking the local model. This can take up to a minute…' : 'Loading notes…'
   list.setAttribute('aria-busy','true')
   panel.hidden = true
   list.replaceChildren()
@@ -71,8 +88,10 @@ async function refresh(local=false) {
       ? notes.findIndex(card => card.id === data.answer.id && card.site === depotId && card.body.includes(data.answer.quote)) : -1
     const cards = notes.map((card,i) => render(card, i === cited && data.answer.quote))
     list.replaceChildren(...cards)
+    if (!cards.length) showNotice(q ? 'No ' + depot + ' note mentions “' + q + '”. Try fewer or different words.'
+      : 'There are no notes for ' + depot + ' yet.', q && clear)
     status.textContent = cards.length
-      ? cards.length + ' notes · ' + (q || 'All equipment') + ' · ' + depot
+      ? cards.length + (cards.length === 1 ? ' note · ' : ' notes · ') + (q || 'All equipment') + ' · ' + depot
       : 'No notes found' + (q ? ' for “' + q + '”' : '') + ' · ' + depot
     if (local) {
       const found = cited >= 0
@@ -85,18 +104,21 @@ async function refresh(local=false) {
         source.onclick = () => cards[cited].focus()
       }
       source.hidden = !found
+      panel.classList.toggle('unsupported', !found)
       panel.hidden = false
     } else {
       panelLabel.textContent = 'QUICK ANSWER'
       panelText.textContent = data.answer?.quote ?? ''
       source.hidden = true
+      panel.classList.remove('unsupported')
       panel.hidden = !data.answer || !cards.length
     }
   } catch {
     if (request !== latest) return
     status.textContent = (local ? 'Could not get a local answer' : 'Could not load notes') + ' · ' + (q || 'All equipment') + ' · ' + depot
     retry.onclick = () => refresh(local)
-    retry.hidden = false
+    showNotice(local ? 'The local model did not answer. The field notes still work in ordinary search.'
+      : 'The field desk did not respond. Check your connection, then try again.', retry)
   } finally {
     if (request === latest) {
       list.removeAttribute('aria-busy')
@@ -105,7 +127,17 @@ async function refresh(local=false) {
   }
 }
 
-ask.onclick = () => { if (!isAsking()) refresh(true) }
+// Pressing Enter in the search box submits the form too.
+select('form').onsubmit = event => {
+  event.preventDefault()
+  if (!ask.hidden && !isAsking()) refresh(true)
+}
+clear.onclick = () => { query.value = ''; refresh() }
 site.onchange = query.oninput = () => refresh()
+
+const opened = new URLSearchParams(location.search)
+const openedDepot = select('#site input[value="' + (opened.get('site') === 'ridge' ? 'ridge' : 'pier') + '"]')
+openedDepot.checked = true
+query.value = (opened.get('q') ?? '').slice(0,160)
 fetch('/api/rag/status').then(r=>r.json()).then(s=>{ask.hidden=!s.ready}).catch(()=>{})
 refresh()

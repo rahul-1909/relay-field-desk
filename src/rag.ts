@@ -17,8 +17,8 @@ export function order(notes:Note[],query:string) {
   )).sort((a,b)=>b.score-a.score)
 }
 
-export async function retrieve(site:Site,query:string) {
-  const [vector]=await embed(['search_query: '+query])
+export async function retrieve(site:Site,query:string,signal?:AbortSignal) {
+  const [vector]=await embed(['search_query: '+query],signal)
   // Wide enough for every note in a depot today, so word rarity is measured across the depot.
   const {rows}=await db.query(`
     SELECT site,id,title,body,1-(embedding <=> $2::vector) AS similarity
@@ -43,11 +43,11 @@ const judgeExamples=[
 
 type Token={token:string,logprob:number}
 // How much likelier the model finds "Yes" than "No", as a difference in log probability.
-async function support(card:Card,sentence:string,question:string) {
+async function support(card:Card,sentence:string,question:string,signal?:AbortSignal) {
   const output=await call('generate',{
     model:generator,stream:false,options:{...settings,num_predict:1},logprobs:true,top_logprobs:20,
     system:judgeRule,prompt:judgeExamples+judgePrompt(card.title,sentence,question)
-  })
+  },undefined,signal)
   const tokens:Token[]|undefined=output.logprobs?.[0]?.top_logprobs
   if(!tokens) throw Error('Ollama returned no token probabilities')
   const likelihood=(word:string)=>Math.max(-20,
@@ -55,9 +55,10 @@ async function support(card:Card,sentence:string,question:string) {
   return likelihood('yes')-likelihood('no')
 }
 
-export async function ask(site:Site,query:string) {
+// The signal stops the remaining model calls once nobody is waiting for the answer.
+export async function ask(site:Site,query:string,signal?:AbortSignal) {
   const start=performance.now()
-  const hits=await retrieve(site,query)
+  const hits=await retrieve(site,query,signal)
   const retrieved=performance.now()
   const context=hits.slice(0,2).map(h=>h.card)
   const question=query.replace(/\s+/g,' ')
@@ -66,7 +67,7 @@ export async function ask(site:Site,query:string) {
   const candidates=[]
   let outputTokens=0
   for(const card of context) for(const sentence of sentences(card.body)) {
-    candidates.push({card,sentence,support:await support(card,sentence,question)})
+    candidates.push({card,sentence,support:await support(card,sentence,question,signal)})
     outputTokens++
   }
   const best=candidates.reduce((a,b)=>b.support>a.support?b:a)
@@ -76,7 +77,7 @@ export async function ask(site:Site,query:string) {
       model:generator,stream:false,options:{...settings,num_predict:60},
       system:'Answer the question in one short sentence. Use only facts and words from the note. Do not add anything else.',
       prompt:`Note: ${best.sentence}\nQuestion: ${question}\nAnswer:`
-    })
+    },undefined,signal)
     outputTokens+=output.eval_count
     result=verify({id:best.card.id,quote:best.sentence,answer:output.response},context,question)
   }

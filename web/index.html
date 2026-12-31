@@ -3,21 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Find equipment instructions for the Pier and Ridge depots.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#123f36">
 <title>Relay · Field desk</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23123f36'/%3E%3Cpath d='M8 8h16v16H8z' fill='none' stroke='%23ceef74' stroke-width='2'/%3E%3Cpath d='M8 8h16L8 24z' fill='%23ceef74'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/style.css">
 <script type="module" src="/app.js"></script>
 </head>
 <body>
-<header><nav><strong><b>◩</b> Relay</strong><span>Field desk</span>
-<label>Depot <select id="site"><option value="pier">Pier</option><option value="ridge">Ridge</option></select></label></nav></header>
+<header><nav aria-label="Depot">
+<strong><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1h14v14H1z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M1 1h14L1 15z" fill="currentColor"/></svg>Relay</strong>
+<span>Field desk</span>
+<fieldset id="site"><legend>Depot</legend>
+<label><input type="radio" name="site" value="pier" checked>Pier</label>
+<label><input type="radio" name="site" value="ridge">Ridge</label>
+</fieldset>
+</nav></header>
 <main>
-<small>01 &nbsp; / &nbsp; EQUIPMENT LIBRARY</small>
-<h1>Find a field note.</h1>
-<input type="search" aria-label="Search field notes" id="query" placeholder="Try “camera battery” or “radio channel”" maxlength="160">
+<h1>Find a field note</h1>
+<form role="search">
+<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="m13.5 13.5 4 4"/></svg>
+<input type="search" aria-label="Search field notes" id="query" placeholder="Try “camera battery” or “radio channel”" maxlength="160" autocomplete="off" enterkeyhint="search">
 <button id="ask" hidden>Ask locally</button>
+</form>
 <div id="status" role="status"></div>
-<button id="retry" hidden>Try again</button>
-<aside hidden><small>QUICK ANSWER</small><p></p><button id="source" hidden></button></aside>
+<div id="notice" hidden><p></p><button id="retry" type="button" hidden>Try again</button><button id="clear" type="button" hidden>Show all equipment</button></div>
+<aside hidden><small>QUICK ANSWER</small><p></p><button id="source" type="button" hidden></button></aside>
 <section aria-label="Field notes"></section>
 </main>
 </body>

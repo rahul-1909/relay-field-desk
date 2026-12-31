@@ -1,4 +1,5 @@
 import { createServer } from 'node:http'
+import type { ServerResponse } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 import { catalog, provider } from './catalog.ts'
@@ -8,6 +9,12 @@ import { installed,models } from './ollama.ts'
 import { rank, answer } from './search.ts'
 import { searchCache } from './cache.ts'
 import { limiter } from './limit.ts'
+
+function whenClosed(res: ServerResponse) {
+  const stop = new AbortController()
+  res.on('close', () => stop.abort())
+  return stop
+}
 
 export function createDesk(assets = provider()) {
   const assetSlots = limiter(8) // The provider rejects a ninth call, so all boards share these.
@@ -53,8 +60,7 @@ export function createDesk(assets = provider()) {
       }
       if (pathname === '/api/board') {
         // Stops this board's queued provider calls once it has failed or the browser has gone.
-        const stop = new AbortController()
-        res.on('close', () => stop.abort())
+        const stop = whenClosed(res)
         try {
           const [summaries, ...items] = await Promise.all([
             boardInspections(site, cards.map(c => c.id)),
@@ -70,15 +76,17 @@ export function createDesk(assets = provider()) {
         const q = searchParams.get('q')?.trim() ?? ''
         if (!q || q.length>160) return json({error:'Use 1 to 160 characters'},400)
         if (pathname === '/api/ask') {
-          try { return json(await ask(site,q)) }
+          const gone = whenClosed(res).signal
+          try { return json(await ask(site,q,gone)) }
           catch(error) {
+            if (gone.aborted) return
             console.error(error)
             return json({error:'Local answer unavailable. Check the rag profile and rag:setup.'},503)
           }
         }
         await wait(q.length <= 3 ? 750 : 60)
         return json(recent.get(site, q, () => {
-          const hits = rank(cards,q).slice(0,5)
+          const hits = rank(cards,q).filter(hit => hit.score > 0).slice(0,5)
           return {hits, answer: answer(hits)}
         }))
       }

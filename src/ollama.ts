@@ -6,10 +6,11 @@ export const models = {
 }
 const root = 'http://ollama:11434/api/'
 
-export async function call(path:string, body?:object, timeout=180000) {
+export async function call(path:string, body?:object, timeout=180000, signal?:AbortSignal) {
+  const limit = AbortSignal.timeout(timeout)
   const result = await fetch(root+path,{
     method:body?'POST':'GET', headers:{'Content-Type':'application/json'},
-    body:body?JSON.stringify(body):undefined, signal:AbortSignal.timeout(timeout)
+    body:body?JSON.stringify(body):undefined, signal:signal ? AbortSignal.any([signal,limit]) : limit
   })
   if (!result.ok) throw Error('Ollama '+path+': '+await result.text())
   return result.json()
@@ -20,8 +21,8 @@ export async function installed(){
   return new Map<string,string>(list.map((m:{name:string,digest:string})=>[m.name,m.digest]))
 }
 
-export async function embed(input:string[]) {
-  const {embeddings} = await call('embed',{model:encoder,input,truncate:false})
+export async function embed(input:string[], signal?:AbortSignal) {
+  const {embeddings} = await call('embed',{model:encoder,input,truncate:false},undefined,signal)
   if (embeddings.length!==input.length || embeddings.some((v:number[])=>v.length!==768))
     throw Error('Unexpected embedding shape')
   return embeddings as number[][]
